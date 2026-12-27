@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Telecom Customer Churn Demo</title>
+  <style>
+    :root { font-family: system-ui, sans-serif; color: #172033; background: #eef3fb; }
+    body { margin: 0; padding: 2rem 1rem; }
+    main { max-width: 760px; margin: auto; }
+    form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin: 1.5rem 0; }
+    label { display: grid; gap: .35rem; font-weight: 650; }
+    input, select, button { width: 100%; box-sizing: border-box; padding: .75rem; border: 1px solid #c9d2e0; border-radius: .5rem; font: inherit; background: white; }
+    button { grid-column: 1/-1; border: 0; background: #2458d3; color: white; font-weight: 750; cursor: pointer; }
+    #result { padding: 1rem; border-radius: .5rem; background: white; min-height: 1.5rem; }
+    .note { color: #59667a; font-size: .9rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Telecom customer churn prediction</h1>
+    <p>Browser-side demo of the Logistic Regression baseline. No data leaves this page.</p>
+    <form id="form">
+      <label>Age<input id="Age" type="number" min="18" max="80" value="32" required></label>
+      <label>Gender<select id="Gender"><option>Female</option><option selected>Male</option><option>Other</option></select></label>
+      <label>Tenure (months)<input id="Tenure" type="number" min="1" max="72" value="62" required></label>
+      <label>Monthly charges<input id="MonthlyCharges" type="number" min="10" max="150" step=".01" value="142.11" required></label>
+      <label>Contract<select id="Contract"><option>Month-to-month</option><option selected>One year</option><option>Two year</option></select></label>
+      <label>Payment method<select id="PaymentMethod"><option>Bank transfer</option><option>Credit card</option><option selected>Electronic check</option><option>Mailed check</option></select></label>
+      <label>Total charges<input id="TotalCharges" type="number" min="0" step=".01" value="5322.85" required></label>
+      <button type="submit">Estimate churn risk</button>
+    </form>
+    <div id="result" role="status" aria-live="polite">Enter a profile, then submit.</div>
+    <p class="note">Educational demo using synthetic data. Held-out accuracy: 72.35%; F1: 0.531.</p>
+  </main>
+  <script>
+    let params;
+    fetch("model_params.json").then(r => r.json()).then(p => { params = p; });
+
+    document.querySelector("#form").onsubmit = event => {
+      event.preventDefault();
+      if (!params) {
+        document.querySelector("#result").textContent = "Model is still loading.";
+        return;
+      }
+      const profile = {
+        Age: Number(document.querySelector("#Age").value),
+        Gender: document.querySelector("#Gender").value,
+        Tenure: Number(document.querySelector("#Tenure").value),
+        MonthlyCharges: Number(document.querySelector("#MonthlyCharges").value),
+        Contract: document.querySelector("#Contract").value,
+        PaymentMethod: document.querySelector("#PaymentMethod").value,
+        TotalCharges: Number(document.querySelector("#TotalCharges").value)
+      };
+      const values = [];
+      for (let i = 0; i < params.numeric_features.length; i++) {
+        const name = params.numeric_features[i];
+        values.push((profile[name] - params.numeric_mean[i]) / params.numeric_scale[i]);
+      }
+      for (let i = 0; i < params.categorical_features.length; i++) {
+        const name = params.categorical_features[i];
+        for (const category of params.categories[i]) values.push(profile[name] === category ? 1 : 0);
+      }
+      let score = params.intercept[0];
+      for (let i = 0; i < values.length; i++) score += values[i] * params.coef[0][i];
+      const probability = 1 / (1 + Math.exp(-score));
+      const label = probability >= 0.5 ? "Likely to churn" : "Not likely to churn";
+      document.querySelector("#result").textContent =
+        `${label} · Estimated churn probability: ${(probability * 100).toFixed(1)}%`;
+    };
+  </script>
+</body>
+</html>
